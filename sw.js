@@ -1,5 +1,5 @@
 /* Sirve la aplicación desde el aparato. Fuera solo están la puerta y el paquete cifrado; lo de «app/» no existe en internet. */
-const P = 'puerta-2026-12-15-830caf', raiz = new URL('./', location).href, F = ['./', 'index.html', 'entrada.js', 'entrada.css', 'puerta.js', 'manifest.webmanifest', 'icono.svg', 'icono-180.png', 'icono-192.png', 'icono-512.png'];
+const P = 'puerta-2026-12-15-8b7575', raiz = new URL('./', location).href, F = ['./', 'index.html', 'entrada.js', 'entrada.css', 'puerta.js', 'manifest.webmanifest', 'icono.svg', 'icono-180.png', 'icono-192.png', 'icono-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(P).then(c => c.addAll(F.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('puerta-') && x !== P && x !== 'puerta-activa').map(x => caches.delete(x)))).then(() => self.clients.claim())));
 async function app(q) {
