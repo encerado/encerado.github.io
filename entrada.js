@@ -7,10 +7,12 @@
   if (!('serviceWorker' in navigator) || !globalThis.crypto?.subtle) { $('main').hidden = false; $('form').hidden = true; $('main').append('Este navegador es antiguo o está en modo privado. Actualízalo o usa uno normal.'); return; }
   try { await listo(); if (await P.hay(await P.activa())) return dentro(); if (await P.conLlave()) { const v = await P.buscar(); if (v) { await P.activar(v); return dentro(); } } } catch (e) { if (e.clave) di(e.message + ' Escribe la nueva.', true); }
   $('main').hidden = false; $('#c').focus(); let fallos = 0;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!$('#c').value && !$('button').disabled) location.reload(); }); // entrada nueva: se usa ya
+  $('#f').addEventListener('change', async e => { const a = e.target.files[0]; if (!a) return; $('#c').value = P.sacar((await a.slice(0, 5000).text())); e.target.value = ''; $('form').requestSubmit ? $('form').requestSubmit() : $('button').click(); });
   $('#ver').addEventListener('change', e => { $('#c').type = e.target.checked ? 'text' : 'password'; });
   $('form').addEventListener('submit', async e => {
-    e.preventDefault(); const b = $('button'); b.disabled = true; di('Descargando y abriendo');
-    try { await listo(); await P.abrir($('#c').value); $('#c').value = ''; dentro(); }
+    e.preventDefault(); const b = $('button'); b.disabled = true; di('Conectando');
+    try { await listo(); await P.abrir($('#c').value, di); $('#c').value = ''; dentro(); }
     catch (x) { di(x.message, true); if (x.clave) for (let s = Math.min(30, 2 ** fallos++); s; s--) { di(`${x.message} Compruébala y vuelve a probar en ${s} s.`, true); await new Promise(r => setTimeout(r, 1000)); } di(x.message, true); b.disabled = false; $('#c').select(); }
   });
 })();

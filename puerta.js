@@ -33,19 +33,36 @@
     return o.subarray(0, n);
   }
   const descomprimir = async d => 'DecompressionStream' in g ? new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('gzip'))).text() : new TextDecoder().decode(inflar(new Uint8Array(d)));
-  async function bajar(f, llave) {
+  /** Baja el paquete y comprueba que ha llegado entero: su nombre lleva la huella. Así una red que corta o cambia la descarga no parece una clave mala. */
+  async function paquete(f, di) {
+    for (let vez = 1; ; vez++) {
+      const corte = new AbortController(); let t; const vivo = () => { clearTimeout(t); t = setTimeout(() => corte.abort(), 30000); };
+      try {
+        vivo(); const r = await fetch(url(f.archivo), { cache: 'no-store', signal: corte.signal }); if (!r.ok) throw new Error('estado ' + r.status); let b;
+        if (r.body?.getReader) { const l = r.body.getReader(), P = []; let n = 0; for (let x; !(x = await l.read()).done;) { vivo(); P.push(x.value); n += x.value.length; di(`Descargando: ${(n / 1048576).toFixed(1)} MB`); } b = new Uint8Array(n); n = 0; for (const x of P) { b.set(x, n); n += x.length; } }
+        else b = new Uint8Array(await r.arrayBuffer());
+        const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map(x => x.toString(16).padStart(2, '0')).join(''); if (f.archivo !== 'p-' + h.slice(0, 16) + '.bin') throw new Error('incompleto');
+        return b;
+      } catch { if (vez === 3) throw new Error('La descarga no llega bien, y no es por la clave. Prueba con otra wifi o compartiendo internet desde el móvil.'); di('La descarga se ha cortado. Lo intento otra vez.'); }
+      finally { clearTimeout(t); }
+    }
+  }
+  /** Acepta la clave suelta o el texto entero del archivo que la lleva. */
+  const sacar = t => limpia((t.toUpperCase().match(/\b[A-Z0-9]{4}(?:-[A-Z0-9]{4}){4}\b/) || [t])[0]);
+  async function bajar(f, llave, di = () => {}) {
     if (!/^[\w.-]+$/.test(f.v) || !/^[\w.-]+$/.test(f.archivo)) throw new Error('El archivo descargado no es válido.');
-    const r = await fetch(url(f.archivo), { cache: 'no-store' }); if (!r.ok) throw new Error('No se ha podido descargar la aplicación.'); let d;
+    const b = await paquete(f, di); let d; di('Abriendo');
     // AES-GCM comprueba a la vez la clave y que nadie haya cambiado ni un byte; la versión va atada al cifrado.
-    try { d = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: un64(f.iv), additionalData: new TextEncoder().encode(f.v) }, llave, await r.arrayBuffer()); } catch { const e = new Error('La clave de acceso no es correcta.'); e.clave = true; throw e; }
+    try { d = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: un64(f.iv), additionalData: new TextEncoder().encode(f.v) }, llave, b); } catch { const e = new Error('La clave de acceso no es correcta.'); e.clave = true; throw e; }
     const A = JSON.parse(await descomprimir(d)), c = await caches.open('encerado-' + f.v);
     for (const [p, [tipo, b]] of Object.entries(A)) await c.put(url('app/' + p), new Response(un64(b), { headers: { 'content-type': tipo } }));
   }
   async function activar(v) { await (await caches.open('puerta-activa')).put(url('version'), new Response(v)); for (const k of await caches.keys()) if (k.startsWith('encerado-') && k !== 'encerado-' + v) await caches.delete(k); }
-  async function abrir(clave) {
-    const n = limpia(clave).length; if (n !== 20) throw new Error(`La clave de acceso tiene 20 letras y números, y has escrito ${n}. No es la contraseña de tu cuaderno.`);
-    const f = await ficha(), ll = await derivar(clave, f); await bajar(f, ll); try { await kv('readwrite', s => s.put({ ll, sal: f.sal }, 'llave')); } catch { /* se entra igual; solo habrá que repetir la clave para actualizar */ } await activar(f.v); }
+  async function abrir(clave, di) {
+    clave = sacar(clave); const n = clave.length; if (n !== 20) throw new Error(`La clave de acceso tiene 20 letras y números, y has escrito ${n}. No es la contraseña de tu cuaderno.`);
+    const raras = [...new Set(clave.match(/[01ILO]/g))]; if (raras.length) throw new Error(`Has escrito ${raras.join(', ')}, y la clave nunca lleva O, I, L, cero ni uno. Mira bien esas letras.`);
+    const f = await ficha(), ll = await derivar(clave, f); await bajar(f, ll, di); try { await kv('readwrite', s => s.put({ ll, sal: f.sal }, 'llave')); } catch { /* se entra igual; solo habrá que repetir la clave para actualizar */ } await activar(f.v); }
   /** Con la llave ya guardada: baja la versión nueva si la hay. Devuelve su número, o '' si no hay nada que hacer. */
   async function buscar() { const t = await kv('readonly', s => s.get('llave')); if (!t) return ''; const f = await ficha(); if (f.v === await activa() && await hay(f.v)) return ''; if (f.sal !== t.sal) { const e = new Error('La clave de acceso ha cambiado.'); e.clave = true; throw e; } if (!await hay(f.v)) await bajar(f, t.ll); return f.v; }
-  g.PUERTA = { raiz: raiz.href, activa, hay, abrir, buscar, activar, inflar, conLlave: async () => !!(await kv('readonly', s => s.get('llave'))), limpia };
+  g.PUERTA = { raiz: raiz.href, activa, hay, abrir, buscar, activar, inflar, sacar, conLlave: async () => !!(await kv('readonly', s => s.get('llave'))), limpia };
 })(globalThis);
