@@ -1,0 +1,3 @@
+# Encerado
+
+Aplicación privada.
