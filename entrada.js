@@ -7,7 +7,7 @@
   if (!('serviceWorker' in navigator) || !globalThis.crypto?.subtle) { $('main').hidden = false; $('form').hidden = true; $('main').append('Este navegador es antiguo o está en modo privado. Actualízalo o usa uno normal.'); return; }
   try { await listo(); if (await P.hay(await P.activa())) {
     // Al abrir no hay nada a medias: si ha salido una versión nueva, se entra ya con ella. Sin internet o si tarda, se entra con la que hay.
-    if (navigator.onLine !== false) try { di('Buscando la versión nueva'); const v = await Promise.race([P.buscar(), new Promise(r => setTimeout(r, 8000, ''))]); if (v) await P.activar(v); } catch { /* se avisa dentro */ }
+    if (navigator.onLine !== false) try { const tope = (x, ms) => Promise.race([x, new Promise(r => setTimeout(r, ms, ''))]), f = await tope(fetch('v.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : ''), 2500), v = f && f.v !== await P.activa() && await tope(P.buscar(), 10000); if (v) await P.activar(v); } catch { /* se avisa dentro */ }
     return dentro(); } if (await P.conLlave()) { const v = await P.buscar(); if (v) { await P.activar(v); return dentro(); } } } catch (e) { if (e.clave) di(e.message + ' Escribe la nueva.', true); }
   $('main').hidden = false; $('#c').focus(); let fallos = 0;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!$('#c').value && !$('button').disabled) location.reload(); }); // entrada nueva: se usa ya
